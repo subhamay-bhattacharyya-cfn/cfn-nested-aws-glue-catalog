@@ -47,7 +47,7 @@ This is a **nested stack template** designed to be invoked from a parent/root Cl
 | `GlueCatalogBaseName` | String | `cfn-glue-catalog` | Base name for the CI database (lowercase letters, numbers, hyphens; max 40 characters) |
 | `Environment` | String | `devl` | Deployment environment (`devl`, `test`, `prod`) used in the CI database name |
 | `CiSuffix` | String | `""` | CI suffix. When set (CI build), the template creates the Glue database. When empty, the template uses `DatabaseName` instead |
-| `DatabaseName` | String | `""` | Existing Glue database to create the table in. Used only when `CiSuffix` is empty (lowercase letters, numbers, underscores) |
+| `DatabaseName` | String | — | Existing Glue database to create the table in (required, non-empty; lowercase letters, numbers, underscores). Used only when `CiSuffix` is empty; CI builds ignore it but still need a value |
 | `DatabaseDescription` | String | `Glue Data Catalog database managed by CloudFormation` | Description of the database |
 | `TableName` | String | `sample_table` | Table name (lowercase letters, numbers, underscores) |
 | `TableDescription` | String | `Glue table managed by CloudFormation` | Description of the table |

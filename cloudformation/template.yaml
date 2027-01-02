@@ -39,9 +39,10 @@ Parameters:
 
   DatabaseName:
     Type: String
-    Default: ""
-    Description: "Existing Glue database to create the table in. Used only when CiSuffix is empty (non-CI deployments); ignored for CI builds, which create their own database"
-    AllowedPattern: "^[a-z0-9_]*$"
+    Description: "Existing Glue database to create the table in. Used only when CiSuffix is empty (non-CI deployments); ignored for CI builds, which create their own database. Required: must be non-empty"
+    MinLength: 1
+    MaxLength: 255
+    AllowedPattern: "^[a-z0-9_]+$"
     ConstraintDescription: "Database name must be lowercase letters, numbers, and underscores only"
 
   DatabaseDescription:

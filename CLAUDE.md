@@ -103,7 +103,7 @@ Key parameters:
 
 - `ProjectName`, `GlueCatalogBaseName`, `Environment` (`devl`, `test`, `prod`): used only in the CI database name
 - `CiSuffix`: CI mode switch and name suffix
-- `DatabaseName`: existing database for non-CI deployments
+- `DatabaseName`: existing database for non-CI deployments. Required and non-empty, even for CI builds, which ignore it. An empty value trips cfn-lint W1030 (`Ref` shorter than 1), which fails the CI lint step.
 - `TableName`, `TableDescription`, `DatabaseDescription`
 - `DataFormat`: `PARQUET`, `CSV` or `JSON`, mapped to classification, input/output formats and SerDe in `DataFormatMap`
 - `DataLocation`: optional S3 URI; the `Location` property is omitted when empty
