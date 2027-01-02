@@ -1,247 +1,155 @@
-# CloudFormation S3 Template Repository
+# CloudFormation Nested Stack Template : Glue Catalog
 
 <!-- Row 1: Status - Most Important -->
-[![Release](https://github.com/subhamay-bhattacharyya-cfn/cloudformation-template/actions/workflows/release.yaml/badge.svg)](https://github.com/subhamay-bhattacharyya-cfn/cloudformation-template)&nbsp;[![GitHub Repo](https://img.shields.io/badge/GitHub-Repository-blue?logo=github)](https://github.com/subhamay-bhattacharyya-cfn/cloudformation-template)&nbsp;[![Issues](https://img.shields.io/github/issues/subhamay-bhattacharyya-cfn/cloudformation-template)](https://github.com/subhamay-bhattacharyya-cfn/cloudformation-template/issues)&nbsp;[![Last Commit](https://img.shields.io/github/last-commit/subhamay-bhattacharyya-cfn/cloudformation-template)](https://github.com/subhamay-bhattacharyya-cfn/cloudformation-template/commits)
+[![Release](https://img.shields.io/github/v/release/subhamay-bhattacharyya-cfn/cfn-nested-aws-glue-catalog?label=Release)](https://github.com/subhamay-bhattacharyya-cfn/cfn-nested-aws-glue-catalog/releases)&nbsp;[![Release Workflow](https://github.com/subhamay-bhattacharyya-cfn/cfn-nested-aws-glue-catalog/actions/workflows/ci.yaml/badge.svg)](https://github.com/subhamay-bhattacharyya-cfn/cfn-nested-aws-glue-catalog/actions/workflows/ci.yaml)&nbsp;[![Issues](https://img.shields.io/github/issues/subhamay-bhattacharyya-cfn/cfn-nested-aws-glue-catalog)](https://github.com/subhamay-bhattacharyya-cfn/cfn-nested-aws-glue-catalog/issues)&nbsp;[![Last Commit](https://img.shields.io/github/last-commit/subhamay-bhattacharyya-cfn/cfn-nested-aws-glue-catalog)](https://github.com/subhamay-bhattacharyya-cfn/cfn-nested-aws-glue-catalog/commits)
 
 <!-- Row 2: Code Quality -->
-[![Top Language](https://img.shields.io/github/languages/top/subhamay-bhattacharyya-cfn/cloudformation-template)](https://github.com/subhamay-bhattacharyya-cfn/cloudformation-template)&nbsp;[![Commits](https://img.shields.io/github/commit-activity/t/subhamay-bhattacharyya-cfn/cloudformation-template)](https://github.com/subhamay-bhattacharyya-cfn/cloudformation-template/commits)
+[![Top Language](https://img.shields.io/badge/Languages-YAML-blue)](https://github.com/subhamay-bhattacharyya-cfn/cfn-nested-aws-glue-catalog)&nbsp;[![Commits](https://img.shields.io/github/commit-activity/t/subhamay-bhattacharyya-cfn/cfn-nested-aws-glue-catalog)](https://github.com/subhamay-bhattacharyya-cfn/cfn-nested-aws-glue-catalog/commits)
 
 <!-- Row 3: Tech Stack -->
-[![CloudFormation](https://img.shields.io/badge/CloudFormation-IaC-orange?logo=amazon&logoColor=white)](https://aws.amazon.com/cloudformation/)&nbsp;[![Built with Claude Code](https://img.shields.io/badge/Built_with-Claude_Code-D97757?logo=anthropic&logoColor=white)](https://claude.ai/)
+[![CloudFormation](https://img.shields.io/badge/CloudFormation-IaC-orange?logo=amazonaws&logoColor=white)](https://aws.amazon.com/cloudformation/)&nbsp;[![Built with Claude Code](https://img.shields.io/badge/Built_with-Claude_Code-D97757?logo=anthropic&logoColor=white)](https://claude.ai/)
 
 <!-- Row 4: Repository Info -->
-[![Files](https://img.shields.io/github/directory-file-count/subhamay-bhattacharyya-cfn/cloudformation-template)](https://github.com/subhamay-bhattacharyya-cfn/cloudformation-template)&nbsp;[![Repo Size](https://img.shields.io/github/repo-size/subhamay-bhattacharyya-cfn/cloudformation-template)](https://github.com/subhamay-bhattacharyya-cfn/cloudformation-template)&nbsp;[![Release Date](https://img.shields.io/github/release-date/subhamay-bhattacharyya-cfn/cloudformation-template)](https://github.com/subhamay-bhattacharyya-cfn/cloudformation-template/releases)
+[![Files](https://img.shields.io/github/directory-file-count/subhamay-bhattacharyya-cfn/cfn-nested-aws-glue-catalog)](https://github.com/subhamay-bhattacharyya-cfn/cfn-nested-aws-glue-catalog)&nbsp;[![Repo Size](https://img.shields.io/github/repo-size/subhamay-bhattacharyya-cfn/cfn-nested-aws-glue-catalog)](https://github.com/subhamay-bhattacharyya-cfn/cfn-nested-aws-glue-catalog)&nbsp;[![Release Date](https://img.shields.io/github/release-date/subhamay-bhattacharyya-cfn/cfn-nested-aws-glue-catalog)](https://github.com/subhamay-bhattacharyya-cfn/cfn-nested-aws-glue-catalog/releases)
 
 <!-- Row 5: Custom Metrics -->
-[![Custom Endpoint](https://img.shields.io/endpoint?url=https://gist.githubusercontent.com/bsubhamay/f55f73ac88992d4bd5c9835ee5fd70b6/raw/aws-vpc-cloudformation-fundamentals.json)](https://gist.github.com/subhamay-bhattacharyya/f55f73ac88992d4bd5c9835ee5fd70b6)
+[![Custom Endpoint](https://img.shields.io/endpoint?url=https://gist.githubusercontent.com/bsubhamay/bd4a9a026c8d51396d69ffdbea657808/raw/cfn-nested-aws-glue-catalog.json)](https://gist.github.com/subhamay-bhattacharyya/bd4a9a026c8d51396d69ffdbea657808)
 
-This repository contains nested CloudFormation templates for deploying S3 buckets with security best practices and optional policy enforcement.
+---
+
+This repository contains a nested CloudFormation template that creates an AWS Glue Data Catalog table, with the database, table names, data format, data location and table columns driven by parameters. The database is created only for CI builds; other deployments point the table at an existing database.
 
 ## Overview
 
-This is a **nested stack template** designed to be invoked from a parent/root CloudFormation stack. Templates are stored in this repository and should be uploaded to an S3 bucket for reference by parent stacks.
+This is a **nested stack template** designed to be invoked from a parent/root CloudFormation stack. The template is stored in this repository and should be uploaded to an S3 bucket for reference by parent stacks.
 
 ## Template Files
 
-### CloudFormation Templates
-
-- **`templates/s3-bucket.yaml`** — Nested template for S3 bucket creation (versioning, public access blocking)
-- **`templates/s3-bucket-policy.yaml`** — Optional nested template for S3 bucket policy (encryption enforcement, secure transport)
-
-### Parameter Files
-
-- **`parameters/parameters.json`** — Parameter values for development environment
+- **`cloudformation/template.yaml`** — Nested template that creates a Glue database and an external Glue table
+- **`cloudformation/parameters.json`** — Parameter values for the development environment
+- **`cloudformation/stack-config.json`** — Stack name, template and parameter file paths used by the CI workflow (`.github/workflows/ci.yaml`)
 
 ## Template Features
 
-### S3 Bucket Template (s3-bucket.yaml)
-
-- ✅ Versioning enabled by default
-- ✅ Public Access Blocking
-- ✅ Smart bucket naming (project prefix, account ID, environment, region)
-- ✅ Optional CI suffix support
-
-### S3 Bucket Policy Template (s3-bucket-policy.yaml)
-
-- ✅ Encryption enforcement on uploads
-- ✅ Secure transport enforcement (HTTPS only)
-- ✅ Optional/conditional policy rules
+- ✅ Glue Data Catalog database created only for CI builds (`CiSuffix` set), named from project, base name, environment and CI suffix
+- ✅ Existing database selected with `DatabaseName` for all other deployments
+- ✅ External Glue table with a configurable name and description
+- ✅ Data format selection: PARQUET, CSV or JSON (sets the classification, input/output formats and SerDe)
+- ✅ Optional S3 data location (omitted when left empty)
+- ✅ Up to 10 table columns, each supplied as `name:type`
+- ✅ CI suffix switches the template into CI mode (creates the database)
 
 ## Parameters
 
-### S3 Bucket Parameters
-
 | Parameter | Type | Default | Description |
 | ----------- | ------ | --------- | ------------- |
-| `ProjectName` | String | — | Project name to use as bucket prefix (required) |
-| `BucketBaseName` | String | `cfn-bucket` | Base name for S3 bucket |
-| `environment` | String | `devl` | Deployment environment (devl, stag, prod) |
-| `CiSuffix` | String | `""` | Optional CI suffix to append to bucket name |
+| `ProjectName` | String | — | Project name used as a prefix for the CI database name (required; lowercase letters, numbers, hyphens; max 20 characters) |
+| `GlueCatalogBaseName` | String | `cfn-glue-catalog` | Base name for the CI database (lowercase letters, numbers, hyphens; max 40 characters) |
+| `Environment` | String | `devl` | Deployment environment (`devl`, `test`, `prod`) used in the CI database name |
+| `CiSuffix` | String | `""` | CI suffix. When set (CI build), the template creates the Glue database. When empty, the template uses `DatabaseName` instead |
+| `DatabaseName` | String | — | Existing Glue database to create the table in (required, non-empty; lowercase letters, numbers, underscores). Used only when `CiSuffix` is empty; CI builds ignore it but still need a value |
+| `DatabaseDescription` | String | `Glue Data Catalog database managed by CloudFormation` | Description of the database |
+| `TableName` | String | `sample_table` | Table name (lowercase letters, numbers, underscores) |
+| `TableDescription` | String | `Glue table managed by CloudFormation` | Description of the table |
+| `DataFormat` | String | `PARQUET` | Data format of the table: `PARQUET`, `CSV` or `JSON` |
+| `DataLocation` | String | `""` | Optional S3 URI of the table data, for example `s3://my-bucket/path/`. Leave empty to omit the location |
+| `Column1` … `Column10` | String | `""` | Table column as `name:type`, for example `id:bigint`. Leave unused slots empty |
 
-### S3 Bucket Policy Parameters
+### Column Definitions
 
-**Generic (Standalone) Mode:**
+Each column is one parameter in the form `name:type`, for example:
 
-| Parameter | Type | Description |
-| ----------- | ------ | ------------- |
-| `BucketName` | String | Direct bucket name (use for any bucket) |
+```text
+Column1 = id:bigint
+Column2 = name:string
+Column3 = created_at:timestamp
+```
 
-**Integrated Mode (with bucket template):**
+Fill the slots in order from `Column1`. Empty slots are left out of the table.
 
-| Parameter | Type | Default | Description |
-| ----------- | ------ | --------- | ------------- |
-| `ProjectName` | String | — | Project name (must match bucket template) |
-| `BucketBaseName` | String | `cfn-bucket` | Base name (must match bucket template) |
-| `environment` | String | `devl` | Environment (must match bucket template) |
-| `CiSuffix` | String | `""` | CI suffix (must match bucket template) |
+## Database Creation
 
-**Usage:** If `BucketName` is provided (non-empty), it takes precedence. Otherwise, the bucket name is constructed from ProjectName/BucketBaseName/environment/CiSuffix.
+The template creates a Glue database only for CI builds:
+
+- **CI build (`CiSuffix` set):** the template creates `GlueDatabase` and the table is created in it.
+- **Other deployments (`CiSuffix` empty):** no database is created. The table is created in the existing database named by `DatabaseName`.
+
+The CI database name is built from the parameters with hyphens converted to underscores, because Glue database names allow only lowercase letters, numbers and underscores:
+
+```text
+{ProjectName}_{GlueCatalogBaseName}_{Environment}_{CiSuffix}
+```
+
+Example: `cfn_nested_cfn_glue_catalog_devl_12345`
 
 ## Outputs
 
-### S3 Bucket Template Outputs
+- `GlueTableName` — Name of the Glue Data Catalog table (always returned)
+- `GlueDatabaseName` — Name of the database created by the CI build (returned only when `CiSuffix` is set)
 
-- `S3BucketName` — S3 bucket name
-- `S3BucketArn` — S3 bucket ARN
-
-### S3 Bucket Policy Template Outputs
-
-- `BucketName` — Bucket name with policy applied
-- `PolicyStatus` — Policy application status (Applied)
+The outputs are not exported, so they are read from the nested stack's outputs, not with `Fn::ImportValue`.
 
 ## Usage
 
-### 1. Upload Templates to S3
+### 1. Upload the Template to S3
 
 ```bash
-aws s3 cp templates/s3-bucket.yaml s3://your-cfn-bucket/templates/s3-bucket.yaml
-aws s3 cp templates/s3-bucket-policy.yaml s3://your-cfn-bucket/templates/s3-bucket-policy.yaml
+aws s3 cp cloudformation/template.yaml s3://your-cfn-bucket/templates/glue-catalog.yaml
 ```
 
-### 2. Reference from Parent Stack
+### 2. Reference from a Parent Stack
 
 In your parent/root CloudFormation template:
 
 ```yaml
-S3BucketNestedStack:
+GlueCatalogNestedStack:
   Type: AWS::CloudFormation::Stack
   Properties:
-    TemplateURL: https://s3.amazonaws.com/your-cfn-bucket/templates/s3-bucket.yaml
+    TemplateURL: https://s3.amazonaws.com/your-cfn-bucket/templates/glue-catalog.yaml
     Parameters:
       ProjectName: !Ref ProjectName
-      BucketBaseName: cfn-bucket
-      environment: !Ref Environment
+      GlueCatalogBaseName: cfn-glue-catalog
+      Environment: !Ref Environment
       CiSuffix: !Ref CiSuffix
-    Tags:
-      - Key: Environment
-        Value: !Ref Environment
-
-S3PolicyNestedStack:
-  Type: AWS::CloudFormation::Stack
-  DependsOn: S3BucketNestedStack
-  Properties:
-    TemplateURL: https://s3.amazonaws.com/your-cfn-bucket/templates/s3-bucket-policy.yaml
-    Parameters:
-      BucketName: !GetAtt S3BucketNestedStack.Outputs.S3BucketName
-      ProjectName: ""
-      BucketBaseName: cfn-bucket
-      environment: !Ref Environment
-      CiSuffix: !Ref CiSuffix
+      DatabaseName: my_existing_database
+      TableName: sample_table
+      DataFormat: PARQUET
+      Column1: id:bigint
+      Column2: name:string
     Tags:
       - Key: Environment
         Value: !Ref Environment
 
 Outputs:
-  BucketName:
-    Value: !GetAtt S3BucketNestedStack.Outputs.S3BucketName
-  BucketArn:
-    Value: !GetAtt S3BucketNestedStack.Outputs.S3BucketArn
+  GlueTableName:
+    Value: !GetAtt GlueCatalogNestedStack.Outputs.GlueTableName
 ```
 
 ### 3. Deploy Using AWS CLI
 
-#### Option A: Deploy Bucket Only
-
 ```bash
-# Development (without CI prefix)
-aws cloudformation create-stack \
-  --stack-name cfn-s3-bucket-dev \
-  --template-body file://templates/s3-bucket.yaml \
-  --parameters file://parameters/dev.json
-
-# Staging (without CI prefix)
-aws cloudformation create-stack \
-  --stack-name cfn-s3-bucket-stag \
-  --template-body file://templates/s3-bucket.yaml \
-  --parameters file://parameters/staging.json
-
-# Production (without CI prefix)
-aws cloudformation create-stack \
-  --stack-name cfn-s3-bucket-prod \
-  --template-body file://templates/s3-bucket.yaml \
-  --parameters file://parameters/prod.json
+aws cloudformation deploy \
+  --template-file cloudformation/template.yaml \
+  --stack-name cfn-nested-aws-glue-catalog-stack \
+  --region us-east-1 \
+  --parameter-overrides \
+    DatabaseName=my_existing_database \
+    TableName=sample_table \
+    DataFormat=PARQUET \
+    "Column1=id:bigint" \
+    "Column2=name:string" \
+    "Column3=created_at:timestamp"
 ```
 
-#### Option B: Deploy Bucket + Policy (Recommended)
-
-```bash
-# Deploy bucket first
-aws cloudformation create-stack \
-  --stack-name cfn-s3-bucket-dev \
-  --template-body file://templates/s3-bucket.yaml \
-  --parameters file://parameters/dev.json
-
-# Wait for bucket to be created
-aws cloudformation wait stack-create-complete --stack-name cfn-s3-bucket-dev
-
-# Get the bucket name from stack outputs
-BUCKET_NAME=$(aws cloudformation describe-stacks \
-  --stack-name cfn-s3-bucket-dev \
-  --query 'Stacks[0].Outputs[?OutputKey==`S3BucketName`].OutputValue' \
-  --output text)
-
-#### Using Integrated Mode (with bucket template parameters)
-
-```bash
-aws cloudformation create-stack \
-  --stack-name cfn-s3-policy-dev \
-  --template-body file://templates/s3-bucket-policy.yaml \
-  --parameters file://parameters/policy-dev.json
-```
-
-#### Using Generic Mode (standalone with direct bucket name)
-
-```bash
-aws cloudformation create-stack \
-  --stack-name cfn-s3-policy-dev \
-  --template-body file://templates/s3-bucket-policy.yaml \
-  --parameters \
-    ParameterKey=BucketName,ParameterValue=my-existing-bucket \
-    ParameterKey=ProjectName,ParameterValue=""
-```
-
-#### Option C: Deploy with CI Suffix
-
-```bash
-# Development with CI suffix (e.g., for GitLab CI)
-aws cloudformation create-stack \
-  --stack-name cfn-s3-bucket-dev-ci \
-  --template-body file://templates/s3-bucket.yaml \
-  --parameters \
-    ParameterKey=ProjectName,ParameterValue=myproject \
-    ParameterKey=BucketBaseName,ParameterValue=cfn-bucket \
-    ParameterKey=environment,ParameterValue=devl \
-    ParameterKey=CiSuffix,ParameterValue=$CI_PIPELINE_ID
-```
-
-## Bucket Naming Convention
-
-The templates generate bucket names using the following pattern:
-
-**Without CI Suffix:**
-
-```bash
-{ProjectName}-{BucketBaseName}-{AccountId}-{Environment}-{Region}
-```
-
-Example: `myproject-cfn-bucket-123456789012-devl-us-east-1`
-
-**With CI Suffix:**
-
-```bash
-{ProjectName}-{BucketBaseName}-{AccountId}-{Environment}-{Region}-{CiSuffix}
-```
-
-Example: `myproject-cfn-bucket-123456789012-devl-us-east-1-pipeline-12345`
+This is a non-CI deployment, so `DatabaseName` must name a database that already exists. For a CI build, set `CiSuffix` and the template creates the database instead. Parameters left out keep their defaults.
 
 ## Best Practices Implemented
 
-- ✅ Versioning enabled by default
-- ✅ Public access blocked by default
-- ✅ Smart bucket naming with project prefix, account ID, environment, and region
-- ✅ Optional CI suffix support for unique deployments
-- ✅ Optional policy enforcement (encryption and secure transport)
-- ✅ Export values for cross-stack references
+- ✅ Glue tables are created as external tables, so the data stays in S3
+- ✅ Data format settings come from a single mapping, so the SerDe and formats always match the chosen format
+- ✅ In CI builds the table references the created database with `Ref`, so the table is created after its database
+- ✅ CI suffix gives each build a unique database
+- ✅ Outputs return the table name, and the database name for CI builds
 
 ## License
 

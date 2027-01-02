@@ -1,0 +1,15 @@
+{
+  "ProjectName": "cfn-nested",
+  "GlueCatalogBaseName": "cfn-glue-catalog",
+  "Environment": "devl",
+  "CiSuffix": "",
+  "DatabaseName": "my_existing_database",
+  "DatabaseDescription": "Glue Data Catalog database managed by CloudFormation",
+  "TableName": "sample_table",
+  "TableDescription": "Glue table managed by CloudFormation",
+  "DataFormat": "PARQUET",
+  "DataLocation": "",
+  "Column1": "id:bigint",
+  "Column2": "name:string",
+  "Column3": "created_at:timestamp"
+}

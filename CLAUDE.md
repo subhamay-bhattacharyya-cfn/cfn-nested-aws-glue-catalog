@@ -4,263 +4,176 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-This is a **CloudFormation template repository** that provides reusable nested stack templates for deploying S3 buckets with security best practices. Templates follow the nested stack pattern and are designed to be referenced by parent CloudFormation stacks.
+This is a **CloudFormation template repository** that provides a reusable nested stack template for creating an AWS Glue Data Catalog table, with the database, table, data format, data location and columns all driven by parameters. The template is designed to be referenced by a parent CloudFormation stack via `TemplateURL`.
 
 **Key characteristics:**
 
-- Nested CloudFormation templates (referenced via `TemplateURL`)
-- Parameterized bucket naming with account ID, environment, and region
-- S3 security defaults: versioning enabled, public access blocked
-- Optional S3 bucket policy enforcement (encryption, secure transport)
-- Automated semantic versioning and releases
-- AWS OIDC authentication for CI/CD deployments
+- One nested CloudFormation template: `cloudformation/template.yaml`
+- Glue database created only for CI builds (`CiSuffix` set); other deployments use an existing database passed in as `DatabaseName`
+- External Glue table with PARQUET, CSV or JSON format mappings
+- Up to 10 table columns, each passed as `name:type`
+- Outputs are not exported; parents read them with `!GetAtt`
+- CI build runs through a reusable GitHub Actions workflow
 
 ## Project Structure
 
 ```text
-templates/
-├── s3-bucket.yaml                # Nested template: S3 bucket creation
-└── s3-bucket-policy.yaml         # Nested template: S3 bucket policy
-
-parameters/
-├── dev.json                       # Parameters for development environment
-├── staging.json                   # Parameters for staging environment
-├── prod.json                      # Parameters for production environment
-├── policy-dev.json                # Bucket policy parameters (development)
-├── policy-staging.json            # Bucket policy parameters (staging)
-└── policy-prod.json               # Bucket policy parameters (production)
+cloudformation/
+├── template.yaml                 # Nested template: Glue database (CI only) and external Glue table
+├── parameters.json               # Parameter values used for the dev deployment
+└── stack-config.json             # Stack name, template file and parameter file used by CI
 
 .github/workflows/
-├── ci.yaml                        # Validates, deploys, and cleans up templates
-├── release.yaml                   # Semantic release on push to main
-└── create-branch.yaml             # Auto-create feature branches from issues
+├── ci.yaml                       # Loads stack-config.json and calls the reusable CI build workflow
+├── claude.yaml                   # Claude GitHub workflow
+├── claude-code-review.yaml       # Claude code review workflow
+├── create-branch.yaml            # Auto-create feature branches from issues
+├── notify.yaml                   # Notification workflow
+└── setup-environments.yaml       # Environment setup workflow
 
-scripts/plugins/
-├── release.config.js              # Semantic-release configuration
-└── (other release plugins)        # Custom commit analysis, notes generation
+.env/
+└── environments.yaml             # Environment names (ci, devl) and regions (us-east-1)
 
-.claude/
-├── settings.json                  # Claude Code workspace settings
-└── settings.local.json            # Local overrides
-
-.devcontainer/
-└── devcontainer.json              # Dev container setup (Node.js 20)
-
-package.json                       # Dependencies: semantic-release, commitizen
-README.md                          # Template documentation and usage examples
+.claude/                          # Claude Code project skills and settings
+.devcontainer/devcontainer.json   # Dev container setup
+README.md                         # Template documentation and usage examples
+CHANGELOG.md                      # Generated changelog
 ```
 
 ## Development Commands
 
-### Install dependencies
+### Validate the template
 
 ```bash
-npm ci
+cfn-lint cloudformation/template.yaml
+aws cloudformation validate-template --template-body file://cloudformation/template.yaml --region us-east-1
 ```
 
-### Trigger semantic release (usually automatic on main)
+`aws cloudformation validate-template` needs valid AWS credentials.
+
+### Deploy a non-CI stack
+
+`DatabaseName` must name a database that already exists, because the database is created only when `CiSuffix` is set.
 
 ```bash
-npm run release
+aws cloudformation deploy \
+  --template-file cloudformation/template.yaml \
+  --stack-name cfn-nested-aws-glue-catalog-stack \
+  --region us-east-1 \
+  --parameter-overrides \
+    DatabaseName=my_existing_database \
+    TableName=sample_table \
+    DataFormat=PARQUET \
+    "Column1=id:bigint" \
+    "Column2=name:string" \
+    "Column3=created_at:timestamp"
 ```
 
-### Commit with conventional commit format
-
-```bash
-npx cz commit
-```
-
-Select `feat`, `fix`, or `chore` type. Only `feat` and `fix` trigger releases.
+`aws cloudformation deploy` does not read `cloudformation/parameters.json` directly, so pass the values as overrides as above. Parameters left out keep their defaults.
 
 ## Key Architecture Concepts
 
 ### Nested Stack Pattern
 
-This repo provides **nested stack templates** — templates that are referenced from parent/root CloudFormation stacks via `TemplateURL`. The templates are self-contained and export outputs for cross-stack references.
+The template is referenced from a parent/root stack via `AWS::CloudFormation::Stack` and `TemplateURL`, pointing to S3.
 
-- **Parent stack** calls: `AWS::CloudFormation::Stack` with `TemplateURL` pointing to S3
-- **Nested templates** output values via `Outputs` section with `Export`
-- Parent retrieves outputs via `!GetAtt NestedStack.Outputs.OutputKey`
+- Nested template returns values through `Outputs`
+- Outputs are **not** exported. Do not add `Export` blocks, because they create cross-stack dependencies that block stack updates and deletes.
+- Parent reads outputs with `!GetAtt NestedStack.Outputs.OutputKey`
 
-### Bucket Naming Convention
+### Database Creation
 
-Bucket names follow a deterministic pattern driven by parameters:
+- `HasCiSuffix` (`CiSuffix` non-empty) controls everything CI-specific.
+- **CI build:** `GlueDatabase` is created, the table uses `!Ref GlueDatabase`, and `GlueDatabaseName` is returned.
+- **Other deployments:** no database is created. The table uses `!Ref DatabaseName`, and `GlueDatabaseName` is not returned.
 
-```bash
-{ProjectName}-{BucketBaseName}-{AccountId}-{Environment}-{Region}[-{CiSuffix}]
+### Database Naming Convention
+
+Glue database names allow only lowercase letters, numbers and underscores, so hyphens are converted to underscores:
+
+```text
+{ProjectName}_{GlueCatalogBaseName}_{Environment}_{CiSuffix}
 ```
 
-Example: `myproject-cfn-bucket-123456789012-devl-us-east-1`
-
-This ensures:
-
-- Uniqueness across AWS accounts and regions
-- Environment isolation
-- Consistent naming for infrastructure automation
+Example: `cfn_nested_cfn_glue_catalog_devl_12345`
 
 ### Parameter-Driven Configuration
 
-Both templates accept parameters to support:
+Key parameters:
 
-- **Standalone mode**: Direct bucket name provided
-- **Integrated mode**: Bucket name constructed from project/environment parameters
-
-The `s3-bucket-policy.yaml` template checks if `BucketName` is provided; if not, it constructs the name using the same parameters as the bucket template.
+- `ProjectName`, `GlueCatalogBaseName`, `Environment` (`devl`, `test`, `prod`): used only in the CI database name
+- `CiSuffix`: CI mode switch and name suffix
+- `DatabaseName`: existing database for non-CI deployments. Required and non-empty, even for CI builds, which ignore it. An empty value trips cfn-lint W1030 (`Ref` shorter than 1), which fails the CI lint step.
+- `TableName`, `TableDescription`, `DatabaseDescription`
+- `DataFormat`: `PARQUET`, `CSV` or `JSON`, mapped to classification, input/output formats and SerDe in `DataFormatMap`
+- `DataLocation`: optional S3 URI; the `Location` property is omitted when empty
+- `Column1` … `Column10`: `name:type` per slot; empty slots are left out
 
 ## Key Files to Understand
 
-### `templates/s3-bucket.yaml`
+### `cloudformation/template.yaml`
 
-**Purpose:** Creates an S3 bucket with security defaults
+**Purpose:** Creates a Glue Data Catalog table, and a database for CI builds.
 
-**Key inputs:**
+**Resources:**
 
-- `ProjectName` (required): Project prefix
-- `BucketBaseName` (default: `cfn-bucket`): Base name component
-- `environment`: Environment label (devl, stag, prod)
-- `CiSuffix`: Optional suffix for CI/CD unique deployments
+- `GlueDatabase` (`AWS::Glue::Database`): `Condition: HasCiSuffix`
+- `GlueTable` (`AWS::Glue::Table`): external table, `DatabaseName` chosen by `HasCiSuffix`
 
-**Key outputs:**
+**Outputs:**
 
-- `S3BucketName`: Bucket name (exported for parent stack)
-- `S3BucketArn`: Bucket ARN
+- `GlueTableName`: always returned
+- `GlueDatabaseName`: `Condition: HasCiSuffix`
 
-**Features:**
+**Metadata:** resources carry `com.aws.cloudformation.Context` metadata (`why`, `trust`, optional `must`). Keep it accurate when changing a resource. Use `trust: {src: infer, conf: low, note: "rationale not documented"}` when the rationale is not documented, rather than guessing. Allowed `trust.src` values are `authored`, `comment`, `commit` and `infer`.
 
-- Versioning enabled by default
-- Public access blocking enabled (all 4 options)
-- Conditional naming: different bucket name with/without CI suffix
+### `cloudformation/stack-config.json`
 
-### `templates/s3-bucket-policy.yaml`
-
-**Purpose:** Applies an optional S3 bucket policy for encryption and transport security
-
-**Key inputs:** Same as bucket template, plus `BucketName` (standalone mode)
-
-**Behavior:**
-
-- If `BucketName` provided (non-empty), use it directly
-- Otherwise, construct name from ProjectName/BucketBaseName/environment/CiSuffix
-- Enforces S3 encryption on PutObject
-- Enforces HTTPS-only transport
+Read by `ci.yaml` to find the stack name, template file and parameter file. Update it if those paths change.
 
 ### `.github/workflows/ci.yaml`
 
 **Triggered on:**
 
-- Manual workflow_dispatch (anytime)
-- Pull requests (any branch)
-- Pushes to `feature/**` and `bug/**` branches
-
-**Path filter:** Only runs if changes to `templates/`, `parameters/`, or `.github/workflows/ci.yaml`
+- Manual `workflow_dispatch`
+- Pushes to `main`, `feature/**` and `bug/**` that touch `cloudformation/**` or `ci.yaml`
+- Pull requests to `main` that touch `cloudformation/**`
 
 **Phases:**
 
-1. **Validation:** `aws cloudformation validate-template` on both templates
-2. **Deployment:** Creates CloudFormation stacks in CI environment
-3. **Cleanup:** Destroys stacks (policy stack first, then bucket) for ephemeral testing
+1. **load-config:** reads `cloudformation/stack-config.json` and writes the values to the job summary
+2. **ci-build:** calls the reusable workflow `subhamay-bhattacharyya-gha/cfn-ci-build-reusable-wf` with `environment: ci`
+3. **generate-changelog** (main only): runs `orhun/git-cliff-action` and commits `CHANGELOG.md` with `[skip ci]`
+4. **create-release** (main only): runs `subhamay-bhattacharyya-gha/create-release-action`
 
-**Environment setup:**
-
-- Reads config from GitHub environment variables: `AWS_REGION`, `AWS_ACCOUNT_ID`, `OIDC_ROLE_NAME`, `CFN_TEMPLATES_S3_BUCKET`
-- Uses AWS OIDC for keyless authentication via `aws-actions/configure-aws-credentials`
-- Requires GitHub environment `ci` with OIDC trust configured
-
-### `.github/workflows/release.yaml`
-
-**Triggered:** On push to main
-
-**Process:**
-
-1. Analyze commits (conventional format: `feat:`, `fix:`, `BREAKING CHANGE:`)
-2. Generate release notes
-3. Update CHANGELOG.md
-4. Create GitHub release and tag
-5. Commit version bump
-
-**Release rules:**
-
-- `feat:` → MINOR bump (0.1.0 → 0.2.0)
-- `fix:` → PATCH bump (0.1.0 → 0.1.1)
-- `BREAKING CHANGE:` → MAJOR bump (0.1.0 → 1.0.0)
-- Other commits → no release
+**Note:** `generate-changelog` expects a `cliff.toml`, which is not in the repository. Add it or the changelog step will fail.
 
 ## Testing & Validation
 
-**Manual template validation:**
+- Lint after every template change: `cfn-lint cloudformation/template.yaml`. It must exit 0.
+- Check `parameters.json` is valid JSON: `python3 -m json.tool cloudformation/parameters.json`
+- Deploy to a real account only when AWS credentials are available. Without them, `validate-template` and deploy fail with `InvalidClientTokenId`.
 
-```bash
-aws cloudformation validate-template --template-body file://templates/s3-bucket.yaml
-aws cloudformation validate-template --template-body file://templates/s3-bucket-policy.yaml
-```
+## Conventional Commits
 
-**Manual stack deployment:**
+Use conventional commit messages (`feat:`, `fix:`, `chore:`, `docs:`). The changelog is generated from commits by git-cliff, and the release job runs on `main`.
 
-```bash
-# Deploy bucket to dev environment
-aws cloudformation deploy \
-  --template-file templates/s3-bucket.yaml \
-  --stack-name my-stack-dev \
-  --parameter-overrides file://parameters/dev.json \
-  --region us-east-1
+## When Modifying the Template
 
-# Deploy policy after bucket is created
-aws cloudformation deploy \
-  --template-file templates/s3-bucket-policy.yaml \
-  --stack-name my-policy-dev \
-  --parameter-overrides file://parameters/policy-dev.json \
-  --region us-east-1
-```
+1. **Edit** `cloudformation/template.yaml`
+2. **Update** `cloudformation/parameters.json` if you add, rename or remove a parameter
+3. **Update** the parameter table and any usage examples in `README.md`
+4. **Lint** with `cfn-lint cloudformation/template.yaml`
+5. **Keep resource Metadata** (`com.aws.cloudformation.Context`) accurate for any resource you change
+6. **Create a PR** with a conventional commit message
+7. **Merge to main** to run the changelog and release jobs
 
-The CI workflow (ci.yaml) runs this full cycle automatically on PR, then cleans up.
+## AWS Credentials & Environment
 
-## AWS Credentials & Environment Variables
-
-**GitHub environment variables required in `ci` environment:**
-
-- `AWS_REGION`: CloudFormation deployment region
-- `AWS_ACCOUNT_ID`: AWS account to deploy into
-- `OIDC_ROLE_NAME`: IAM role name for OIDC trust (uses `arn:aws:iam::{ACCOUNT_ID}:role/{ROLE_NAME}`)
-- `CFN_TEMPLATES_S3_BUCKET`: S3 bucket where templates are stored
-
-**OIDC setup:** The CI workflow uses AWS OIDC for keyless auth. The GitHub OIDC provider must trust the specified role.
-
-## Conventional Commits & Release Flow
-
-This repo enforces conventional commits to drive semantic versioning:
-
-```bash
-npx cz commit
-```
-
-Commit types:
-
-- `feat: add support for X` → triggers MINOR release
-- `fix: correct behavior of Y` → triggers PATCH release
-- `chore: update deps` → no release
-- `docs: clarify README` → no release
-
-Only commits to `main` trigger releases. Feature branches use this format but releases happen on merge to main.
-
-## When Modifying Templates
-
-1. **Edit the template YAML** in `templates/`
-2. **Update parameter files** in `parameters/` if new parameters added
-3. **Test locally** with `aws cloudformation validate-template`
-4. **Create a PR** with conventional commit message (e.g., `feat: add encryption key parameter`)
-5. **CI validates and deploys** to dev environment automatically
-6. **Merge to main** → release workflow creates version tag and GitHub release
-
-## Dev Container
-
-Pre-configured with:
-
-- Node.js 20
-- GitHub Copilot extension
-
-Use via VS Code: `code --remote-container-url <repo-url>`
+- `.env/environments.yaml` maps `ci` and `devl` to the `AWS-CFN-TEMPLATES` environment and lists `us-east-1` as the region.
+- CI authenticates through AWS OIDC via the reusable workflow, which is passed `environment: ci`.
+- The GitHub OIDC provider must trust the role the reusable workflow assumes.
 
 ## Current Branch
 
-Main branch is the release branch. Feature work branches from here and merges back via PR. Branch naming follows: `{type}/CFN-{issue-number}-{slug}` (e.g., `feature/CFN-42-add-encryption`).
-
+Main is the release branch. Feature work branches from main and merges back through a PR. Branch names follow `{type}/CFN-{issue-number}-{slug}` (for example `feature/CFN-42-add-glue-catalog`).
