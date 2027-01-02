@@ -1,0 +1,228 @@
+AWSTemplateFormatVersion: '2010-09-09'
+
+Description: 'Nested CloudFormation template to create an AWS Glue Data Catalog database and table (parameterized)'
+
+Parameters:
+  ProjectName:
+    Type: String
+    Description: "Project name used as a prefix for the Glue database name"
+    MinLength: 1
+    MaxLength: 20
+    AllowedPattern: "^[a-z0-9-]+$"
+    ConstraintDescription: "Project name must be lowercase letters, numbers, and hyphens only"
+
+  GlueCatalogBaseName:
+    Type: String
+    Default: cfn-glue-catalog
+    Description: "Base name for the Glue database (project name, base name and environment are joined with underscores)"
+    MinLength: 1
+    MaxLength: 40
+    AllowedPattern: "^[a-z0-9-]+$"
+    ConstraintDescription: "Base name must be lowercase letters, numbers, and hyphens only"
+
+  Environment:
+    Type: String
+    Default: devl
+    AllowedValues:
+      - devl
+      - test
+      - prod
+    Description: "Deployment environment for the Glue database"
+
+  CiSuffix:
+    Type: String
+    Default: ""
+    Description: "Optional CI suffix appended to the Glue database name"
+    MaxLength: 20
+    AllowedPattern: "^[a-z0-9-]*$"
+    ConstraintDescription: "CI suffix must be lowercase letters, numbers, and hyphens only"
+
+  DatabaseName:
+    Type: String
+    Default: ""
+    Description: "Existing Glue database to create the table in. Used only when CiSuffix is empty (non-CI deployments); ignored for CI builds, which create their own database"
+    AllowedPattern: "^[a-z0-9_]*$"
+    ConstraintDescription: "Database name must be lowercase letters, numbers, and underscores only"
+
+  DatabaseDescription:
+    Type: String
+    Default: "Glue Data Catalog database managed by CloudFormation"
+    Description: "Description of the Glue database"
+    MaxLength: 2048
+
+  TableName:
+    Type: String
+    Default: sample_table
+    Description: "Name of the Glue table (lowercase letters, numbers and underscores)"
+    MinLength: 1
+    MaxLength: 255
+    AllowedPattern: "^[a-z0-9_]+$"
+    ConstraintDescription: "Table name must be lowercase letters, numbers, and underscores only"
+
+  TableDescription:
+    Type: String
+    Default: "Glue table managed by CloudFormation"
+    Description: "Description of the Glue table"
+    MaxLength: 2048
+
+  DataFormat:
+    Type: String
+    Default: PARQUET
+    AllowedValues:
+      - PARQUET
+      - CSV
+      - JSON
+    Description: "File format of the data at the table location (selects the SerDe and input/output formats)"
+
+  DataLocation:
+    Type: String
+    Default: ""
+    Description: "Optional S3 URI of the table data (for example s3://my-bucket/path/). Leave empty to omit the location"
+    AllowedPattern: "^(s3://[a-z0-9][a-z0-9.-]{1,61}[a-z0-9](/.*)?)?$"
+    ConstraintDescription: "Must be empty or a valid S3 URI such as s3://bucket-name/prefix/"
+
+  # Up to 10 columns. Each column is entered as "name:type" (for example "customer_id:bigint").
+  # Leave unused slots empty. Columns must be filled in order, starting with Column1.
+  Column1:
+    Type: String
+    Default: ""
+    Description: "Column 1 as name:type (for example id:bigint)"
+  Column2:
+    Type: String
+    Default: ""
+    Description: "Column 2 as name:type"
+  Column3:
+    Type: String
+    Default: ""
+    Description: "Column 3 as name:type"
+  Column4:
+    Type: String
+    Default: ""
+    Description: "Column 4 as name:type"
+  Column5:
+    Type: String
+    Default: ""
+    Description: "Column 5 as name:type"
+  Column6:
+    Type: String
+    Default: ""
+    Description: "Column 6 as name:type"
+  Column7:
+    Type: String
+    Default: ""
+    Description: "Column 7 as name:type"
+  Column8:
+    Type: String
+    Default: ""
+    Description: "Column 8 as name:type"
+  Column9:
+    Type: String
+    Default: ""
+    Description: "Column 9 as name:type"
+  Column10:
+    Type: String
+    Default: ""
+    Description: "Column 10 as name:type"
+
+Mappings:
+  DataFormatMap:
+    PARQUET:
+      Classification: parquet
+      InputFormat: org.apache.hadoop.hive.ql.io.parquet.MapredParquetInputFormat
+      OutputFormat: org.apache.hadoop.hive.ql.io.parquet.MapredParquetOutputFormat
+      SerializationLibrary: org.apache.hadoop.hive.ql.io.parquet.serde.ParquetHiveSerDe
+    CSV:
+      Classification: csv
+      InputFormat: org.apache.hadoop.mapred.TextInputFormat
+      OutputFormat: org.apache.hadoop.hive.ql.io.HiveIgnoreKeyTextOutputFormat
+      SerializationLibrary: org.apache.hadoop.hive.serde2.OpenCSVSerde
+    JSON:
+      Classification: json
+      InputFormat: org.apache.hadoop.mapred.TextInputFormat
+      OutputFormat: org.apache.hadoop.hive.ql.io.HiveIgnoreKeyTextOutputFormat
+      SerializationLibrary: org.openx.data.jsonserde.JsonSerDe
+
+Conditions:
+  HasCiSuffix: !Not [!Equals [!Ref CiSuffix, ""]]
+  HasDataLocation: !Not [!Equals [!Ref DataLocation, ""]]
+  HasColumn1: !Not [!Equals [!Ref Column1, ""]]
+  HasColumn2: !Not [!Equals [!Ref Column2, ""]]
+  HasColumn3: !Not [!Equals [!Ref Column3, ""]]
+  HasColumn4: !Not [!Equals [!Ref Column4, ""]]
+  HasColumn5: !Not [!Equals [!Ref Column5, ""]]
+  HasColumn6: !Not [!Equals [!Ref Column6, ""]]
+  HasColumn7: !Not [!Equals [!Ref Column7, ""]]
+  HasColumn8: !Not [!Equals [!Ref Column8, ""]]
+  HasColumn9: !Not [!Equals [!Ref Column9, ""]]
+  HasColumn10: !Not [!Equals [!Ref Column10, ""]]
+
+Resources:
+  GlueDatabase:
+    Type: AWS::Glue::Database
+    Condition: HasCiSuffix
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: "Logical container in the AWS Glue Data Catalog for the tables of this project and environment"
+        trust:
+          src: authored
+          conf: high
+          note: "Purpose stated in the template Description"
+        must:
+          - "DatabaseInput.Name must contain only lowercase letters, numbers and underscores; Glue rejects other characters"
+    Properties:
+      CatalogId: !Ref AWS::AccountId
+      DatabaseInput:
+        # Created only for CI builds (CiSuffix set). Glue database names allow only
+        # lowercase letters, numbers and underscores, so hyphens are converted to underscores.
+        Name: !Join ['_', !Split ['-', !Sub '${ProjectName}-${GlueCatalogBaseName}-${Environment}-${CiSuffix}']]
+        Description: !Ref DatabaseDescription
+
+  GlueTable:
+    Type: AWS::Glue::Table
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: "Schema for the data at DataLocation in the selected DataFormat, registered as an external table in the Glue database"
+        trust:
+          src: infer
+          conf: low
+          note: "rationale not documented"
+        must:
+          - "DataFormat must be one of the keys in DataFormatMap (PARQUET, CSV, JSON); otherwise FindInMap fails"
+    Properties:
+      CatalogId: !Ref AWS::AccountId
+      # CI builds use the database they create; other deployments use the DatabaseName input.
+      DatabaseName: !If [HasCiSuffix, !Ref GlueDatabase, !Ref DatabaseName]
+      TableInput:
+        Name: !Ref TableName
+        Description: !Ref TableDescription
+        TableType: EXTERNAL_TABLE
+        Parameters:
+          classification: !FindInMap [DataFormatMap, !Ref DataFormat, Classification]
+          EXTERNAL: 'TRUE'
+        StorageDescriptor:
+          Location: !If [HasDataLocation, !Ref DataLocation, !Ref AWS::NoValue]
+          InputFormat: !FindInMap [DataFormatMap, !Ref DataFormat, InputFormat]
+          OutputFormat: !FindInMap [DataFormatMap, !Ref DataFormat, OutputFormat]
+          SerdeInfo:
+            SerializationLibrary: !FindInMap [DataFormatMap, !Ref DataFormat, SerializationLibrary]
+          Columns:
+            - !If [HasColumn1, {Name: !Select [0, !Split [':', !Ref Column1]], Type: !Select [1, !Split [':', !Ref Column1]]}, !Ref AWS::NoValue]
+            - !If [HasColumn2, {Name: !Select [0, !Split [':', !Ref Column2]], Type: !Select [1, !Split [':', !Ref Column2]]}, !Ref AWS::NoValue]
+            - !If [HasColumn3, {Name: !Select [0, !Split [':', !Ref Column3]], Type: !Select [1, !Split [':', !Ref Column3]]}, !Ref AWS::NoValue]
+            - !If [HasColumn4, {Name: !Select [0, !Split [':', !Ref Column4]], Type: !Select [1, !Split [':', !Ref Column4]]}, !Ref AWS::NoValue]
+            - !If [HasColumn5, {Name: !Select [0, !Split [':', !Ref Column5]], Type: !Select [1, !Split [':', !Ref Column5]]}, !Ref AWS::NoValue]
+            - !If [HasColumn6, {Name: !Select [0, !Split [':', !Ref Column6]], Type: !Select [1, !Split [':', !Ref Column6]]}, !Ref AWS::NoValue]
+            - !If [HasColumn7, {Name: !Select [0, !Split [':', !Ref Column7]], Type: !Select [1, !Split [':', !Ref Column7]]}, !Ref AWS::NoValue]
+            - !If [HasColumn8, {Name: !Select [0, !Split [':', !Ref Column8]], Type: !Select [1, !Split [':', !Ref Column8]]}, !Ref AWS::NoValue]
+            - !If [HasColumn9, {Name: !Select [0, !Split [':', !Ref Column9]], Type: !Select [1, !Split [':', !Ref Column9]]}, !Ref AWS::NoValue]
+            - !If [HasColumn10, {Name: !Select [0, !Split [':', !Ref Column10]], Type: !Select [1, !Split [':', !Ref Column10]]}, !Ref AWS::NoValue]
+
+Outputs:
+  GlueDatabaseName:
+    Condition: HasCiSuffix
+    Description: "Name of the Glue Data Catalog database created by a CI build"
+    Value: !Ref GlueDatabase
+
+  GlueTableName:
+    Description: "Name of the Glue Data Catalog table"
+    Value: !Ref GlueTable
